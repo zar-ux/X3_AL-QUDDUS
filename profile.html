@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profil Anggota — X.3 AL-QUDDUS</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+</head>
+<body>
+<canvas id="particle-canvas"></canvas>
+
+<nav id="navbar">
+  <div class="nav-logo">X.3 AL-QUDDUS<span>MAN PANGKAJENE KEPULAUAN</span></div>
+  <ul class="nav-links">
+    <li><a href="index.html">Beranda</a></li>
+    <li><a href="members.html">Anggota</a></li>
+    <li><a href="gallery.html">Galeri</a></li>
+    <li><a href="login.html" data-auth-login>Masuk</a></li>
+    <li data-auth-user style="display:none;"><a href="#"><span data-user-name>User</span></a></li>
+    <li data-auth-admin style="display:none;"><a href="admin.html">⚙ Admin</a></li>
+  </ul>
+  <div class="nav-actions">
+    <button class="btn-icon" data-theme-toggle>☀️</button>
+    <button class="btn-icon" data-auth-logout style="display:none;" title="Keluar">🚪</button>
+    <button class="hamburger"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<nav class="mobile-nav">
+  <a href="index.html">🏠 Beranda</a>
+  <a href="members.html">👥 Anggota</a>
+  <a href="gallery.html">🖼️ Galeri</a>
+  <a href="login.html" data-auth-login>🔐 Masuk</a>
+  <a href="admin.html" data-auth-admin style="display:none;">⚙️ Admin</a>
+  <a href="#" data-auth-logout style="display:none;color:#ef4444;">🚪 Keluar</a>
+</nav>
+
+<div class="loading-overlay" id="loading-overlay">
+  <div class="spinner"></div>
+</div>
+
+<main style="padding-top:80px;" id="profile-content">
+
+  <!-- PROFILE COVER -->
+  <div class="section" style="padding-bottom:0;">
+    <div class="section-inner">
+      <!-- Cover gradient -->
+      <div class="profile-cover" id="profile-cover" style="background: linear-gradient(135deg, rgba(79,195,247,0.3), rgba(156,108,242,0.3)); display:flex; align-items:flex-end; padding:2rem;">
+        <div style="font-family:var(--font-mono);font-size:0.7rem;color:rgba(255,255,255,0.5);letter-spacing:2px;">X.3 AL-QUDDUS · MEMBER PROFILE</div>
+      </div>
+
+      <!-- Profile Info Card -->
+      <div class="profile-info-card">
+        <div class="profile-avatar-wrap">
+          <img class="profile-avatar" id="profile-avatar" src="" alt="Foto Profil" onerror="handleImgError(this)">
+        </div>
+        <div class="profile-details">
+          <div class="profile-role" id="profile-role">Anggota Kelas</div>
+          <h1 class="profile-name" id="profile-name">Memuat...</h1>
+          <p class="profile-bio" id="profile-bio">—</p>
+          <blockquote class="profile-quote" id="profile-quote">—</blockquote>
+          <div class="profile-socials" id="profile-socials"></div>
+          <div style="margin-top:1.5rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
+            <a href="members.html" class="btn-secondary" style="font-size:0.85rem;">← Kembali</a>
+            <button id="edit-profile-btn" class="btn-primary" style="display:none;font-size:0.85rem;">✏️ Edit Profil</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PESAN KENANGAN -->
+  <div class="section" style="padding-top:2rem;">
+    <div class="section-inner">
+      <div class="profile-message-card reveal">
+        <h3 style="font-family:var(--font-display);font-size:1.5rem;margin-bottom:1.25rem;color:var(--accent-blue);">💬 Pesan Kenangan</h3>
+        <p id="profile-message" style="color:var(--text-secondary);line-height:1.9;font-style:italic;font-size:1.05rem;">—</p>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- EDIT PROFILE MODAL -->
+<div class="modal-overlay" id="edit-profile-modal">
+  <div class="modal-box" style="max-width:600px;">
+    <div class="modal-header">
+      <h2 class="modal-title">Edit Profil Saya</h2>
+      <button class="modal-close" data-modal-close>✕</button>
+    </div>
+    <form id="edit-profile-form">
+      <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:1.5rem;">
+        <img id="ep-photo-preview" src="" alt="Preview" style="width:100px;height:100px;border-radius:50%;object-fit:cover;display:none;margin-bottom:1rem;border:2px solid var(--glass-border);">
+        <input type="hidden" id="ep-current-photo">
+        <label style="cursor:pointer;" class="btn-ghost">
+          📷 Ganti Foto Profil
+          <input type="file" id="ep-photo-input" accept="image/*" style="display:none;">
+        </label>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bio</label>
+        <textarea class="form-textarea" id="ep-bio" placeholder="Ceritakan sedikit tentang dirimu..." rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Quote Favorit</label>
+        <input class="form-input" id="ep-quote" placeholder="Quote yang menggambarkan dirimu">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pesan Kenangan</label>
+        <textarea class="form-textarea" id="ep-message" placeholder="Apa yang ingin kamu sampaikan untuk teman-teman X.3..." rows="4"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Instagram</label>
+          <input class="form-input" id="ep-instagram" placeholder="@username">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-input" id="ep-email" type="email" placeholder="email@contoh.com">
+        </div>
+      </div>
+      <div style="display:flex;gap:1rem;justify-content:flex-end;margin-top:1rem;">
+        <button type="button" class="btn-secondary" data-modal-close>Batal</button>
+        <button type="submit" class="btn-primary">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<footer style="padding:3rem 2rem;text-align:center;background:var(--bg-secondary);border-top:1px solid var(--glass-border);">
+  <p style="color:var(--text-muted);font-size:0.875rem;">© 2026 X.3 AL-QUDDUS · <a href="members.html" style="color:var(--accent-blue);">← Kembali ke Anggota</a></p>
+</footer>
+
+<!-- MUSIC PLAYER -->
+<div id="music-player">
+  <div class="player-info">
+    <div class="player-title">Tujuh Belas</div>
+    <div class="player-artist">TULUS</div>
+  </div>
+  <div class="player-progress"><div class="player-progress-bar"></div></div>
+  <div class="player-controls">
+    <button class="player-btn mute-btn">🔊</button>
+    <button class="player-btn play-btn">▶</button>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/profile.js"></script>
+<script>
+  firebase.initializeApp({
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT_ID.appspot.com",
+    messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+    appId: "YOUR_APP_ID"
+  });
+
+  initAuth(firebase);
+  initParticles('particle-canvas');
+  initMusicPlayer('assets/music/bgm.mp3');
+  setupImagePreview('ep-photo-input', 'ep-photo-preview');
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initProfilePage(firebase);
+  });
+</script>
+</body>
+</html>

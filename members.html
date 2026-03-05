@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anggota Kelas — X.3 AL-QUDDUS</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+</head>
+<body>
+<canvas id="particle-canvas"></canvas>
+
+<nav id="navbar">
+  <div class="nav-logo">
+    X.3 AL-QUDDUS
+    <span>MAN PANGKAJENE KEPULAUAN</span>
+  </div>
+  <ul class="nav-links">
+    <li><a href="index.html">Beranda</a></li>
+    <li><a href="members.html" class="active">Anggota</a></li>
+    <li><a href="gallery.html">Galeri</a></li>
+    <li><a href="login.html" data-auth-login>Masuk</a></li>
+    <li data-auth-user style="display:none;"><a href="#"><span data-user-name>User</span></a></li>
+    <li data-auth-admin style="display:none;"><a href="admin.html">⚙ Admin</a></li>
+  </ul>
+  <div class="nav-actions">
+    <button class="btn-icon" data-theme-toggle>☀️</button>
+    <button class="btn-icon" data-auth-logout style="display:none;" title="Keluar">🚪</button>
+    <button class="hamburger"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<nav class="mobile-nav">
+  <a href="index.html">🏠 Beranda</a>
+  <a href="members.html">👥 Anggota</a>
+  <a href="gallery.html">🖼️ Galeri</a>
+  <a href="login.html" data-auth-login>🔐 Masuk</a>
+  <a href="admin.html" data-auth-admin style="display:none;">⚙️ Admin</a>
+  <a href="#" data-auth-logout style="display:none;color:#ef4444;">🚪 Keluar</a>
+</nav>
+
+<main style="padding-top:80px;">
+  <!-- PAGE HEADER -->
+  <section class="section" style="padding-bottom:2rem;text-align:center;">
+    <div class="section-inner">
+      <span class="section-tag">34 Individu Luar Biasa</span>
+      <h1 class="section-title reveal">Anggota Kelas</h1>
+      <p class="section-desc reveal" style="margin:0 auto;">Setiap orang di sini punya cerita, mimpi, dan kenangan yang tak tergantikan</p>
+
+      <!-- SEARCH -->
+      <div style="max-width:400px;margin:2.5rem auto 0;position:relative;" class="reveal">
+        <input type="text" id="search-input" class="form-input" placeholder="🔍 Cari nama anggota..." style="padding-left:1rem;">
+      </div>
+    </div>
+  </section>
+
+  <!-- MEMBERS GRID -->
+  <section class="section" style="padding-top:0;">
+    <div class="section-inner">
+      <div class="members-grid" id="members-grid" style="margin-bottom:3rem;">
+        <!-- Will be loaded from Firebase -->
+        <div style="grid-column:1/-1;text-align:center;padding:4rem;color:var(--text-muted);">
+          <div class="spinner" style="margin:0 auto 1rem;"></div>
+          <p>Memuat anggota...</p>
+        </div>
+      </div>
+
+      <div id="empty-members" style="display:none;" class="empty-state">
+        <span class="icon">👥</span>
+        <p>Belum ada anggota yang ditambahkan.</p>
+        <p style="font-size:0.8rem;margin-top:0.5rem;">Admin dapat menambahkan anggota melalui halaman Admin.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer style="padding:3rem 2rem;text-align:center;background:var(--bg-secondary);border-top:1px solid var(--glass-border);">
+  <p style="color:var(--text-muted);font-size:0.875rem;">© 2026 X.3 AL-QUDDUS · <a href="index.html" style="color:var(--accent-blue);">Kembali ke Beranda</a></p>
+</footer>
+
+<!-- MUSIC PLAYER -->
+<div id="music-player">
+  <div class="player-info">
+    <div class="player-title">Tujuh Belas</div>
+    <div class="player-artist">TULUS</div>
+  </div>
+  <div class="player-progress"><div class="player-progress-bar" id="music-progress"></div></div>
+  <div class="player-controls">
+    <button class="player-btn mute-btn">🔊</button>
+    <button class="player-btn play-btn">▶</button>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script src="js/auth.js"></script>
+<script>
+  firebase.initializeApp({
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT_ID.appspot.com",
+    messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+    appId: "YOUR_APP_ID"
+  });
+
+  const db = firebase.firestore();
+  initAuth(firebase);
+  initParticles('particle-canvas');
+  initMusicPlayer('assets/music/bgm.mp3');
+
+  let allMembers = [];
+
+  async function loadMembers() {
+    const grid = document.getElementById('members-grid');
+    try {
+      const snap = await db.collection('members').orderBy('name').get();
+
+      if (snap.empty) {
+        grid.innerHTML = '';
+        document.getElementById('empty-members').style.display = 'block';
+        return;
+      }
+
+      allMembers = snap.docs.map((doc, i) => ({ id: doc.id, idx: i+1, ...doc.data() }));
+      renderMembers(allMembers);
+    } catch(e) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:4rem;color:var(--text-muted);">
+        <p>⚠️ Gagal memuat data. Periksa koneksi internet.</p></div>`;
+    }
+  }
+
+  function renderMembers(members) {
+    const grid = document.getElementById('members-grid');
+    if (!members.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:4rem;color:var(--text-muted);">
+        <span style="font-size:2rem;display:block;margin-bottom:1rem;">🔍</span>
+        <p>Anggota tidak ditemukan</p>
+      </div>`;
+      return;
+    }
+
+    grid.innerHTML = members.map((d, i) => {
+      const avatar = d.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(d.name)}&background=0f1428&color=4fc3f7&size=200&bold=true`;
+      return `
+        <a href="profile.html?id=${d.id}" class="member-card reveal reveal-delay-${(i%4)+1}">
+          <div class="member-number">${String(d.idx).padStart(2,'0')}</div>
+          <img class="member-avatar" src="${avatar}" alt="${d.name}" onerror="handleImgError(this)">
+          <div class="member-name">${d.name}</div>
+          <div class="member-quote">"${d.quote ? d.quote.substring(0,60) : '...'}"</div>
+          ${d.role && d.role !== 'Anggota' ? `<div style="margin-top:0.5rem;"><span class="tag">${d.role}</span></div>` : ''}
+        </a>`;
+    }).join('');
+    initScrollReveal();
+  }
+
+  // Search
+  document.getElementById('search-input').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase();
+    const filtered = allMembers.filter(m => m.name.toLowerCase().includes(q));
+    renderMembers(filtered);
+  });
+
+  document.addEventListener('DOMContentLoaded', loadMembers);
+</script>
+</body>
+</html>
